@@ -46,7 +46,6 @@ import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.Cache
@@ -494,21 +493,12 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
             runBlocking(Dispatchers.Main) {
                 player.setMediaItems(
                     queuedSong.map { mediaItem ->
-                        val originalUri = mediaItem.mediaItem.localConfiguration?.uri
-                        val isLocal = originalUri?.scheme in
-                            listOf("content", "file", "android.resource")
-                        mediaItem.mediaItem.buildUpon().apply {
-                            if (isLocal) {
-                                // Antrian persisten mempertahankan URI lokal.
-                                setUri(originalUri)
-                                setCustomCacheKey(null)
-                            } else {
-                                setUri(mediaItem.mediaItem.mediaId)
-                                setCustomCacheKey(mediaItem.mediaItem.mediaId)
+                        mediaItem.mediaItem.buildUpon()
+                            .setUri(mediaItem.mediaItem.mediaId)
+                            .setCustomCacheKey(mediaItem.mediaItem.mediaId)
+                            .build().apply {
+                                mediaMetadata.extras?.putBoolean("isFromPersistentQueue", true)
                             }
-                        }.build().apply {
-                            mediaMetadata.extras?.putBoolean("isFromPersistentQueue", true)
-                        }
                     },
                     index,
                     queuedSong[index].position ?: C.TIME_UNSET
@@ -827,17 +817,7 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
         val chunkLength = 512 * 1024L
         val ringBuffer = RingBuffer<Pair<String, Uri>?>(2) { null }
 
-        // DefaultDataSource membuka content/file/android.resource secara
-        // langsung (lagu lokal) dan meneruskan http/https ke cache online.
-        return ResolvingDataSource.Factory(
-            DefaultDataSource.Factory(this, createCacheDataSource())
-        ) { dataSpec ->
-            // Lagu lokal: URI content/file dibuka langsung tanpa cache dan
-            // tanpa kunci videoId (bug lama: "A key must be set").
-            if (dataSpec.uri.scheme in listOf("content", "file", "android.resource")) {
-                return@Factory dataSpec
-            }
-
+        return ResolvingDataSource.Factory(createCacheDataSource()) { dataSpec ->
             val videoId = dataSpec.key ?: error("A key must be set")
 
             if (cache.isCached(videoId, dataSpec.position, chunkLength)) {

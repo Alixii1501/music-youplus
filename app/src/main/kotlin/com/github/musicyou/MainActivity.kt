@@ -9,6 +9,9 @@ import android.os.IBinder
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -16,13 +19,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -31,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.navigation.compose.rememberNavController
 import com.github.innertube.Innertube
 import com.github.innertube.requests.playlistPage
@@ -38,8 +48,10 @@ import com.github.innertube.requests.song
 import com.github.musicyou.database.MusicDatabase
 import com.github.musicyou.models.LocalMenuState
 import com.github.musicyou.service.PlayerService
+import com.github.musicyou.ui.components.BottomNavigation
 import com.github.musicyou.ui.navigation.Navigation
 import com.github.musicyou.ui.navigation.Routes
+import com.github.musicyou.ui.screens.player.PlayerScaffold
 import com.github.musicyou.ui.styling.AppTheme
 import com.github.musicyou.utils.asMediaItem
 import com.github.musicyou.utils.forcePlay
@@ -75,19 +87,53 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        val launchedFromNotification = intent?.extras?.getBoolean("expandPlayerBottomSheet") == true
         data = intent?.data ?: intent?.getStringExtra(Intent.EXTRA_TEXT)?.toUri()
 
         setContent {
             val navController = rememberNavController()
+            val scope = rememberCoroutineScope()
+            val playerState = rememberStandardBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                confirmValueChange = { value ->
+                    if (value == SheetValue.Hidden) {
+                        binder?.stopRadio()
+                        binder?.player?.clearMediaItems()
+                    }
+
+                    return@rememberStandardBottomSheetState true
+                },
+                skipHiddenState = false
+            )
+
             AppTheme {
                 Box(modifier = Modifier.fillMaxSize()) {
                     CompositionLocalProvider(value = LocalPlayerServiceBinder provides binder) {
                         val menuState = LocalMenuState.current
 
-                        Navigation(
-                            navController = navController,
-                            intentAction = intent?.action
-                        )
+                        Scaffold(
+                            bottomBar = {
+                                AnimatedVisibility(
+                                    visible = playerState.targetValue != SheetValue.Expanded,
+                                    enter = slideInVertically(initialOffsetY = { it / 2 }),
+                                    exit = slideOutVertically(targetOffsetY = { it })
+                                ) {
+                                    BottomNavigation(navController = navController)
+                                }
+                            }
+                        ) { paddingValues ->
+                            PlayerScaffold(
+                                navController = navController,
+                                sheetState = playerState,
+                                scaffoldPadding = paddingValues
+                            ) {
+                                Navigation(
+                                    navController = navController,
+                                    sheetState = playerState,
+                                    intentAction = intent?.action
+                                )
+                            }
+                        }
 
                         if (menuState.isDisplayed) {
                             ModalBottomSheet(
@@ -108,6 +154,29 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+
+            DisposableEffect(binder?.player) {
+                val player = binder?.player ?: return@DisposableEffect onDispose { }
+
+                if (player.currentMediaItem == null) scope.launch { playerState.hide() }
+                else {
+                    if (launchedFromNotification) {
+                        intent.replaceExtras(Bundle())
+                        scope.launch { playerState.expand() }
+                    } else scope.launch { playerState.partialExpand() }
+                }
+
+                val listener = object : Player.Listener {
+                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && mediaItem != null)
+                            if (mediaItem.mediaMetadata.extras?.getBoolean("isFromPersistentQueue") != true) scope.launch { playerState.expand() }
+                            else scope.launch { playerState.partialExpand() }
+                    }
+                }
+
+                player.addListener(listener)
+                onDispose { player.removeListener(listener) }
             }
 
             LaunchedEffect(data) {

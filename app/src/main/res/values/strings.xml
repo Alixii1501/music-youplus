@@ -197,8 +197,4 @@
     <string name="no_related_albums">No related albums were found</string>
     <string name="delete_image_cache">Delete image cache?</string>
     <string name="unlimited">Unlimited</string>
-    <string name="local_songs_permission">Allow access to your music so songs on this device can be shown and played.</string>
-    <string name="allow">Allow</string>
-    <string name="no_local_songs">No local songs found</string>
-    <string name="no_song_playing">No song playing</string>
 </resources>
