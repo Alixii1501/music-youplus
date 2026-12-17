@@ -1,6 +1,8 @@
 package com.github.musicyou.ui.components
 
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedContent
@@ -8,6 +10,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,12 +24,16 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlaylistRemove
 import androidx.compose.material.icons.outlined.Podcasts
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,13 +69,17 @@ import com.github.musicyou.models.Playlist
 import com.github.musicyou.models.Song
 import com.github.musicyou.models.SongPlaylistMap
 import com.github.musicyou.ui.items.MediaSongItem
+import com.github.musicyou.utils.DownloadFormat
+import com.github.musicyou.utils.SongDownloader
 import com.github.musicyou.utils.addNext
 import com.github.musicyou.utils.asMediaItem
 import com.github.musicyou.utils.enqueue
 import com.github.musicyou.utils.forcePlay
+import com.github.musicyou.utils.persistDownloadFolder
 import com.github.musicyou.utils.playlistSortByKey
 import com.github.musicyou.utils.playlistSortOrderKey
 import com.github.musicyou.utils.rememberPreference
+import com.github.musicyou.utils.savedDownloadFolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -274,6 +285,21 @@ fun MediaItemMenu(
         mutableStateOf(false)
     }
 
+    var isDownloading by remember {
+        mutableStateOf(false)
+    }
+
+    if (isDownloading) {
+        DownloadDialog(
+            mediaItem = mediaItem,
+            onDismiss = { isDownloading = false },
+            onStarted = {
+                isDownloading = false
+                onDismiss()
+            }
+        )
+    }
+
     var height by remember {
         mutableStateOf(0.dp)
     }
@@ -369,7 +395,17 @@ fun MediaItemMenu(
                         )
                     }
 
-                    if (onAddToPlaylist != null) {
+                    if (mediaItem.mediaMetadata.extras?.getBoolean("isLocal") != true &&
+                    !mediaItem.mediaId.startsWith("local:")
+                ) {
+                    MenuEntry(
+                        icon = Icons.Outlined.Download,
+                        text = stringResource(id = R.string.download),
+                        onClick = { isDownloading = true }
+                    )
+                }
+
+                if (onAddToPlaylist != null) {
                         FilledTonalButton(
                             onClick = { isCreatingNewPlaylist = true },
                             enabled = true
@@ -558,4 +594,107 @@ fun MediaItemMenu(
             }
         }
     }
+}
+
+@Composable
+private fun DownloadDialog(
+    mediaItem: MediaItem,
+    onDismiss: () -> Unit,
+    onStarted: () -> Unit
+) {
+    val context = LocalContext.current
+    var format by remember { mutableStateOf(DownloadFormat.M4A) }
+    var quality by remember { mutableStateOf(192) }
+    var folder by remember { mutableStateOf(savedDownloadFolder(context)) }
+    val folderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            persistDownloadFolder(context, uri)
+            folder = uri
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(id = R.string.download)) },
+        text = {
+            Column {
+                Text(text = mediaItem.mediaMetadata.title?.toString() ?: "")
+                Text(
+                    text = stringResource(id = R.string.download_format),
+                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DownloadFormat.entries.forEach { entry ->
+                        FilterChip(
+                            selected = format == entry,
+                            onClick = { format = entry },
+                            label = { Text(text = entry.extension.uppercase()) }
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(id = R.string.download_quality),
+                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(128, 192, 256).forEach { kbps ->
+                        FilterChip(
+                            selected = quality == kbps,
+                            onClick = { quality = kbps },
+                            label = { Text(text = "$kbps") }
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(id = R.string.download_folder),
+                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = folder?.lastPathSegment
+                            ?: stringResource(id = R.string.no_folder_chosen),
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { folderLauncher.launch(null) }) {
+                        Text(
+                            text = stringResource(
+                                id = if (folder == null) R.string.choose_folder
+                                else R.string.change_folder
+                            )
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = folder != null,
+                onClick = {
+                    SongDownloader.download(
+                        context = context,
+                        videoId = mediaItem.mediaId,
+                        title = mediaItem.mediaMetadata.title?.toString() ?: mediaItem.mediaId,
+                        artist = mediaItem.mediaMetadata.artist?.toString(),
+                        format = format,
+                        targetKbps = quality,
+                        folderUri = folder!!
+                    )
+                    onStarted()
+                }
+            ) {
+                Text(text = stringResource(id = R.string.download))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(id = R.string.cancel))
+            }
+        }
+    )
 }

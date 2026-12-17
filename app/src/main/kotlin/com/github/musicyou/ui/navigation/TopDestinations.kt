@@ -5,10 +5,12 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Person
 import com.github.musicyou.R
@@ -44,6 +46,12 @@ object TopDestinations {
             resourceId = R.string.playlists,
             unselectedIcon = Icons.AutoMirrored.Outlined.QueueMusic,
             selectedIcon = Icons.AutoMirrored.Filled.QueueMusic
+        ),
+        TopDestination(
+            route = Routes.Offline,
+            resourceId = R.string.offline,
+            unselectedIcon = Icons.Outlined.Download,
+            selectedIcon = Icons.Filled.Download
         )
     )
 

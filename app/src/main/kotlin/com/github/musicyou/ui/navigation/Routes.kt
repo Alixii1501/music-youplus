@@ -19,6 +19,9 @@ sealed class Routes {
     data object Playlists
 
     @Serializable
+    data object Offline
+
+    @Serializable
     data class Artist(val id: String)
 
     @Serializable

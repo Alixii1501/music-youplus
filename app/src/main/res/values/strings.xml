@@ -197,4 +197,18 @@
     <string name="no_related_albums">No related albums were found</string>
     <string name="delete_image_cache">Delete image cache?</string>
     <string name="unlimited">Unlimited</string>
+    <string name="local_songs_permission">Allow access to audio on this device to play your local songs offline.</string>
+    <string name="allow">Allow</string>
+    <string name="loading_local_songs">Loading local songs…</string>
+    <string name="no_local_songs">No local songs found</string>
+    <string name="download">Download</string>
+    <string name="downloads">Downloads</string>
+    <string name="download_format">Format</string>
+    <string name="download_quality">Quality (nearest available)</string>
+    <string name="download_folder">Destination folder</string>
+    <string name="choose_folder">Choose folder</string>
+    <string name="change_folder">Change</string>
+    <string name="no_folder_chosen">No folder chosen yet</string>
+    <string name="download_finished">Download finished</string>
+    <string name="download_failed">Download failed: %1$s</string>
 </resources>

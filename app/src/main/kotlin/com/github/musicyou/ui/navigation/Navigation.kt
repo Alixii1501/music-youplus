@@ -23,6 +23,7 @@ import com.github.musicyou.ui.screens.home.HomeAlbums
 import com.github.musicyou.ui.screens.home.HomeArtistList
 import com.github.musicyou.ui.screens.home.HomePlaylists
 import com.github.musicyou.ui.screens.home.HomeSongs
+import com.github.musicyou.ui.screens.home.LocalSongs
 import com.github.musicyou.ui.screens.home.QuickPicks
 import com.github.musicyou.ui.screens.localplaylist.LocalPlaylistScreen
 import com.github.musicyou.ui.screens.playlist.PlaylistScreen
@@ -146,6 +147,13 @@ fun Navigation(
                 openSettings = { navController.navigate(route = Routes.Settings) },
                 onGoToAlbum = navigateToAlbum,
                 onGoToArtist = navigateToArtist
+            )
+        }
+
+        playerComposable(route = Routes.Offline::class) {
+            LocalSongs(
+                openSearch = { navController.navigate(route = Routes.Search) },
+                openSettings = { navController.navigate(route = Routes.Settings) }
             )
         }
 

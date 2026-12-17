@@ -46,6 +46,9 @@ import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.Cache
@@ -493,10 +496,15 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
             runBlocking(Dispatchers.Main) {
                 player.setMediaItems(
                     queuedSong.map { mediaItem ->
-                        mediaItem.mediaItem.buildUpon()
-                            .setUri(mediaItem.mediaItem.mediaId)
-                            .setCustomCacheKey(mediaItem.mediaItem.mediaId)
-                            .build().apply {
+                        val isLocal = mediaItem.mediaItem.mediaMetadata.extras
+                            ?.getBoolean("isLocal") == true ||
+                            mediaItem.mediaItem.mediaId.startsWith("local:")
+                        mediaItem.mediaItem.buildUpon().apply {
+                            if (!isLocal) {
+                                setUri(mediaItem.mediaItem.mediaId)
+                                setCustomCacheKey(mediaItem.mediaItem.mediaId)
+                            }
+                        }.build().apply {
                                 mediaMetadata.extras?.putBoolean("isFromPersistentQueue", true)
                             }
                     },
@@ -814,6 +822,45 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
     }
 
     private fun createDataSourceFactory(): DataSource.Factory {
+        val localFactory = DefaultDataSource.Factory(this)
+        val onlineFactory = createOnlineDataSourceFactory()
+        return DataSource.Factory {
+            object : DataSource {
+                private var delegate: DataSource? = null
+
+                override fun addTransferListener(transferListener: TransferListener) {
+                    delegate?.addTransferListener(transferListener)
+                }
+
+                override fun open(dataSpec: DataSpec): Long {
+                    val scheme = dataSpec.uri.scheme
+                    delegate = if (scheme == "content" || scheme == "file" ||
+                        scheme == "android.resource"
+                    ) {
+                        localFactory.createDataSource()
+                    } else {
+                        onlineFactory.createDataSource()
+                    }
+                    return delegate!!.open(dataSpec)
+                }
+
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+                    delegate?.read(buffer, offset, length) ?: -1
+
+                override fun getUri(): Uri? = delegate?.uri
+
+                override fun getResponseHeaders(): Map<String, List<String>> =
+                    delegate?.responseHeaders ?: emptyMap()
+
+                override fun close() {
+                    delegate?.close()
+                    delegate = null
+                }
+            }
+        }
+    }
+
+    private fun createOnlineDataSourceFactory(): DataSource.Factory {
         val chunkLength = 512 * 1024L
         val ringBuffer = RingBuffer<Pair<String, Uri>?>(2) { null }
 

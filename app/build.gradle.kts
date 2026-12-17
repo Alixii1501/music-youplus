@@ -17,8 +17,8 @@ android {
     defaultConfig {
         applicationId = "com.github.musicyou"
         minSdk = 24
-        versionCode = 17
-        versionName = "1.1.3"
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0) + 100
+        versionName = "1.1.3-plus.1"
     }
 
     splits {
@@ -34,6 +34,7 @@ android {
         }
 
         release {
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
