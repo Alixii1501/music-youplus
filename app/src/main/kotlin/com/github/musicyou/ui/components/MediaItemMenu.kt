@@ -395,17 +395,7 @@ fun MediaItemMenu(
                         )
                     }
 
-                    if (mediaItem.mediaMetadata.extras?.getBoolean("isLocal") != true &&
-                    !mediaItem.mediaId.startsWith("local:")
-                ) {
-                    MenuEntry(
-                        icon = Icons.Outlined.Download,
-                        text = stringResource(id = R.string.download),
-                        onClick = { isDownloading = true }
-                    )
-                }
-
-                if (onAddToPlaylist != null) {
+                    if (onAddToPlaylist != null) {
                         FilledTonalButton(
                             onClick = { isCreatingNewPlaylist = true },
                             enabled = true
@@ -522,6 +512,16 @@ fun MediaItemMenu(
                                 contentDescription = null
                             )
                         }
+                    )
+                }
+
+                if (mediaItem.mediaMetadata.extras?.getBoolean("isLocal") != true &&
+                    !mediaItem.mediaId.startsWith("local:")
+                ) {
+                    MenuEntry(
+                        icon = Icons.Outlined.Download,
+                        text = stringResource(id = R.string.download),
+                        onClick = { isDownloading = true }
                     )
                 }
 
