@@ -1,3 +1,18 @@
+import java.util.Base64
+
+// Kunci tanda tangan TETAP proyek (app/keystore.b64, teks Base64 agar bisa
+// ikut snapshot unggahan). Sebelumnya release memakai kunci debug dari
+// cache workflow; cache berubah/kedaluwarsa membuat tanda tangan berubah
+// dan Android menolak update ("conflict with another package"). Dengan
+// kunci tetap ini update menimpa langsung. CATATAN KEAMANAN: repo ini
+// privat sejak awal; siapa pun yang bisa membacanya bisa menandatangani
+// APK sebagai aplikasi ini — jangan jadikan repo publik.
+val keystoreFile = layout.buildDirectory.file("music-youplus.jks").get().asFile
+keystoreFile.parentFile.mkdirs()
+keystoreFile.writeBytes(
+    Base64.getMimeDecoder().decode(file("keystore.b64").readText())
+)
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -28,13 +43,22 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = keystoreFile
+            storePassword = "music-youplus"
+            keyAlias = "musicyouplus"
+            keyPassword = "music-youplus"
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
         }
 
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

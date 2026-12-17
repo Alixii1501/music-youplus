@@ -25,11 +25,8 @@ jobs:
         with:
           packages: 'platform-tools'
 
-      - name: Restore debug keystore
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: music-youplus-debug-keystore-v1
+      # Kunci tanda tangan tetap ada di repo (app/keystore.b64) — tidak
+      # lagi bergantung cache debug keystore yang bisa berubah.
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
