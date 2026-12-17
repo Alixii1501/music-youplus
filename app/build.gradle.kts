@@ -17,8 +17,9 @@ android {
     defaultConfig {
         applicationId = "com.github.musicyou"
         minSdk = 24
-        versionCode = 17
-        versionName = "1.1.3"
+        // Naik mengikuti nomor run GitHub Actions agar update tidak konflik.
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1) + 100
+        versionName = "1.1.3-kagesali.1"
     }
 
     splits {
@@ -34,6 +35,9 @@ android {
         }
 
         release {
+            // Signing debug sejak awal; kunci debug dipertahankan antar
+            // build oleh cache workflow agar update menimpa tanpa konflik.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

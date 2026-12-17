@@ -4,19 +4,7 @@ import kotlinx.serialization.Serializable
 
 sealed class Routes {
     @Serializable
-    data object Home
-
-    @Serializable
-    data object Songs
-
-    @Serializable
-    data object Artists
-
-    @Serializable
-    data object Albums
-
-    @Serializable
-    data object Playlists
+    data object Main
 
     @Serializable
     data class Artist(val id: String)

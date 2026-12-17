@@ -35,9 +35,7 @@ fun HomeScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = {
-                    Text(text = stringResource(id = title))
-                },
+                title = {},
                 actions = {
                     TooltipIconButton(
                         description = R.string.search,
@@ -46,12 +44,6 @@ fun HomeScaffold(
                         inTopBar = true
                     )
 
-                    TooltipIconButton(
-                        description = R.string.settings,
-                        onClick = openSettings,
-                        icon = Icons.Outlined.Settings,
-                        inTopBar = true
-                    )
                 },
                 scrollBehavior = scrollBehavior
             )
